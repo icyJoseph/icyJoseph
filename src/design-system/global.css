@@ -585,7 +585,7 @@
   margin: 0;
   display: grid;
   gap: 0.4rem;
-  max-width: 26rem;
+  max-width: 31rem;
 }
 
 .home-xp__row {
@@ -594,7 +594,7 @@
 
 .home-xp__link {
   display: grid;
-  grid-template-columns: 3.1rem 1fr 3.2rem;
+  grid-template-columns: 3.1rem 1fr 3.2rem auto;
   gap: 0.55rem;
   align-items: center;
   padding: 0.2rem 0.15rem;
@@ -639,6 +639,14 @@
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--paper-warm);
+  text-align: right;
+}
+
+.home-xp__commits {
+  min-width: 5.5rem;
+  font-size: 0.72rem;
+  font-weight: 300;
+  color: var(--leaf);
   text-align: right;
 }
 

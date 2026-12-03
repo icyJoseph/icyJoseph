@@ -6,29 +6,49 @@ import type { YearContributionTotal } from "lib/github/year-totals";
 type YearXpProps = {
   years: YearContributionTotal[];
   careerTotal: number;
+  careerActivity: number | null;
   currentYear: number;
 };
 
-export function YearXp({ years, careerTotal, currentYear }: YearXpProps) {
+export function YearXp({
+  years,
+  careerTotal,
+  careerActivity,
+  currentYear,
+}: YearXpProps) {
   if (years.length === 0) return null;
 
-  const peak = Math.max(...years.map((y) => y.total), 1);
+  // Bars follow activity when every year has it, otherwise commits.
+  const hasActivity = careerActivity !== null;
+  const barValue = (entry: YearContributionTotal) =>
+    hasActivity ? (entry.activity ?? 0) : entry.total;
+  const peak = Math.max(...years.map(barValue), 1);
 
   return (
     <div className="home-xp" aria-label="Contributions by year">
       <p className="home-xp__career">
+        {hasActivity ? (
+          <>
+            <span className="home-human__stat">
+              {formatCount(careerActivity)}
+            </span>{" "}
+            contributions ·{" "}
+          </>
+        ) : null}
         <span className="home-human__stat">{formatCount(careerTotal)}</span>{" "}
-        career contributions
+        commits
       </p>
       <p className="home-xp__rubric">
-        Public + private via the GitHub API. {currentYear} is year-to-date.
-        Some org work never shows up here — even as private — when the org
-        hides it. Tap a year to see the work.
+        Commits and total activity per year, from GitHub. Activity counts
+        commits, pull requests, reviews, issues and discussions, including
+        private work. {currentYear} is year-to-date. Tap a year to see the
+        work.
       </p>
 
       <ol className="home-xp__list">
         {years.map((entry) => {
-          const fill = Math.max(4, Math.round((entry.total / peak) * 100));
+          const value = barValue(entry);
+          const fill = Math.max(4, Math.round((value / peak) * 100));
           const isCurrent = entry.year === currentYear;
           return (
             <li key={entry.year} className="home-xp__row">
@@ -49,19 +69,22 @@ export function YearXp({ years, careerTotal, currentYear }: YearXpProps) {
                 <div
                   className="home-xp__bar"
                   role="meter"
-                  aria-valuenow={entry.total}
+                  aria-valuenow={value}
                   aria-valuemin={0}
                   aria-valuemax={peak}
-                  aria-label={`${entry.year}: ${entry.total} contributions${isCurrent ? " year to date" : ""}`}
+                  aria-label={`${entry.year}: ${hasActivity ? `${value} contributions, ` : ""}${entry.total} commits${isCurrent ? " year to date" : ""}`}
                 >
                   <span
                     className="home-xp__fill"
                     style={{ width: `${fill}%` }}
                   />
                 </div>
-                <span className="home-xp__total">
-                  {formatCount(entry.total)}
-                </span>
+                <span className="home-xp__total">{formatCount(value)}</span>
+                {hasActivity ? (
+                  <span className="home-xp__commits">
+                    {formatCount(entry.total)} commits
+                  </span>
+                ) : null}
               </Link>
             </li>
           );

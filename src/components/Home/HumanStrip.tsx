@@ -26,6 +26,7 @@ type HumanStripProps = {
   stepsTrend?: VitalTrend;
   contributionYears: YearContributionTotal[];
   careerTotal: number;
+  careerActivity: number | null;
   currentYear: number;
 };
 
@@ -48,6 +49,7 @@ export function HumanStrip({
   stepsTrend,
   contributionYears,
   careerTotal,
+  careerActivity,
   currentYear,
 }: HumanStripProps) {
   return (
@@ -107,6 +109,7 @@ export function HumanStrip({
         <YearXp
           years={contributionYears}
           careerTotal={careerTotal}
+          careerActivity={careerActivity}
           currentYear={currentYear}
         />
 

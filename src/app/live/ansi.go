@@ -68,7 +68,7 @@ func (a ansi) week(week, active int) string {
 		}
 		b.WriteString(cursor(p) + string(g.r))
 	}
-	b.WriteString(ansiColors["text"] + cursor(a.s.at("n")[0]) + counterText(week+1, active))
+	b.WriteString(ansiColors["text"] + cursor(a.s.at("n")[0]) + a.s.d.counterText(week+1, active))
 	return b.String() + "\n"
 }
 

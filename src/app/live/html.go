@@ -108,13 +108,12 @@ func (p page) start() string {
 		flush()
 		b.WriteString("\n")
 	}
-	summary := fmt.Sprintf("%d", data.Year)
-	if data.Sample {
-		summary += " · sample data"
-	}
-	fmt.Fprintf(&b, "</pre><span class=\"foot dim\">%s</span></fieldset>\n", summary)
+	d := p.s.d
+	foot := strings.TrimSpace(d.totalLabel()) + " ·" + strings.TrimRight(d.asOfLabel(), " ")
+	fmt.Fprintf(&b, "</pre><span class=\"foot dim\">%s</span></fieldset>\n", foot)
 
-	summary = "A contribution heatmap for " + strings.ReplaceAll(summary, " · ", ", ")
+	summary := fmt.Sprintf("A contribution heatmap of the last 12 months, %s contributions as of %s",
+		thousands(d.Total), d.asOf.Format("January 2"))
 	fmt.Fprintf(&b, "<p class=\"sr\">%s. %s.</p>\n", summary, html.EscapeString(strings.Join(card, ". ")))
 	b.WriteString(`<p class="hint">In a terminal: <code>curl icyjoseph.dev/live</code> · <a href="/">icyjoseph.dev</a></p>` + "\n")
 	b.WriteString(p.counter(0, 0))
@@ -133,6 +132,6 @@ func (page) end() string { return "</body>\n</html>\n" }
 
 // counter replaces the counter text. Later rules win, so each frame's
 // rule overrides the one before.
-func (page) counter(n, active int) string {
-	return fmt.Sprintf("<style>#n::after{content:%q}</style>\n", counterText(n, active))
+func (p page) counter(n, active int) string {
+	return fmt.Sprintf("<style>#n::after{content:%q}</style>\n", p.s.d.counterText(n, active))
 }

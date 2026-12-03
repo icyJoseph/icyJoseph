@@ -3,7 +3,6 @@ package route
 import (
 	"fmt"
 	"strings"
-	"time"
 	"unicode/utf8"
 )
 
@@ -26,8 +25,9 @@ type glyph struct {
 	tag  string
 }
 
-// screen is the window laid out once, shared by both renderers.
+// screen is the window laid out for one snapshot, shared by both renderers.
 type screen struct {
+	d    snapshot
 	rows [][]glyph
 	// 0-based row and column of every tagged glyph.
 	pos map[string][][2]int
@@ -55,9 +55,18 @@ func (l *line) add(s, role, tag string) {
 	}
 }
 
-// buildScreen lays out the window. footer is the label on the right of
-// the bottom border, which differs between terminal and browser.
-func buildScreen(footer string) screen {
+// Labels for the window's borders.
+func (d snapshot) asOfLabel() string {
+	return " as of " + d.asOf.Format("Jan 2") + " "
+}
+
+func (d snapshot) totalLabel() string {
+	return fmt.Sprintf(" last 12 months · %s contributions ", thousands(d.Total))
+}
+
+// buildScreen lays out the window for d. footer is the label on the right
+// of the bottom border, which only the terminal shows.
+func buildScreen(d snapshot, footer string) screen {
 	var rows []line
 	framed := func(content line) {
 		l := line{{'│', "frame", ""}}
@@ -69,24 +78,31 @@ func buildScreen(footer string) screen {
 		rows = append(rows, l)
 	}
 
-	title := " icyjoseph.dev/live "
+	title, asOf := " icyjoseph.dev/live ", d.asOfLabel()
 	var top line
 	top.add("╭─", "frame", "")
 	top.add(title, "title", "")
-	top.add(strings.Repeat("─", inner-1-width(title))+"╮", "frame", "")
+	top.add(strings.Repeat("─", inner-2-width(title)-width(asOf)), "frame", "")
+	top.add(asOf, "dim", "")
+	top.add("─╮", "frame", "")
 	rows = append(rows, top)
 
 	framed(nil)
 	var m line
-	m.add(months(), "dim", "")
+	m.add(d.months(), "dim", "")
 	framed(m)
 
 	days := []string{"", "Mon", "", "Wed", "", "Fri", ""}
 	for day := 0; day < 7; day++ {
 		var l line
 		l.add(fmt.Sprintf("  %-3s ", days[day]), "dim", "")
-		for week := range data.Weeks {
-			lvl := level(week, day)
+		for week := range d.Weeks {
+			lvl := d.level(week, day)
+			if lvl < 0 {
+				// Outside the window, such as days after today.
+				l.add(" ", "", "")
+				continue
+			}
 			l.add(cellRune(lvl), levelRole(lvl), weekTag(week))
 		}
 		framed(l)
@@ -99,7 +115,7 @@ func buildScreen(footer string) screen {
 		legend.add(cellRune(lvl), levelRole(lvl), "")
 	}
 	legend.add(" more", "dim", "")
-	counter := counterText(0, 0)
+	counter := d.counterText(0, 0)
 	legend.add(strings.Repeat(" ", inner-len(legend)-width(counter)), "", "")
 	legend.add(counter, "text", "n")
 	framed(legend)
@@ -116,10 +132,7 @@ func buildScreen(footer string) screen {
 	}
 	framed(nil)
 
-	left := fmt.Sprintf(" %d ", data.Year)
-	if data.Sample {
-		left = fmt.Sprintf(" %d · sample data ", data.Year)
-	}
+	left := d.totalLabel()
 	var bottom line
 	bottom.add("╰─", "frame", "")
 	bottom.add(left, "dim", "")
@@ -132,7 +145,7 @@ func buildScreen(footer string) screen {
 	}
 	rows = append(rows, bottom)
 
-	s := screen{pos: map[string][][2]int{}}
+	s := screen{d: d, pos: map[string][][2]int{}}
 	for r, l := range rows {
 		s.rows = append(s.rows, l)
 		for c, g := range l {
@@ -144,8 +157,9 @@ func buildScreen(footer string) screen {
 	return s
 }
 
-func level(week, day int) int {
-	return min(max(data.Weeks[week][day], 0), maxLevel)
+// level is a day's heat level, or -1 outside the window.
+func (d snapshot) level(week, day int) int {
+	return min(d.Weeks[week][day], maxLevel)
 }
 
 func levelRole(lvl int) string { return fmt.Sprintf("l%d", lvl) }
@@ -164,32 +178,40 @@ func cardRole(i int) string {
 	return "dim"
 }
 
-func counterText(n, active int) string {
-	return fmt.Sprintf("week %2d/%d · %3d active days  ", n, len(data.Weeks), active)
+func (d snapshot) counterText(n, active int) string {
+	return fmt.Sprintf("week %2d/%d · %3d active days  ", n, len(d.Weeks), active)
 }
 
-// months labels the first week of each month, GitHub style (weeks start on Sunday).
-func months() string {
-	jan1 := time.Date(data.Year, time.January, 1, 0, 0, 0, 0, time.UTC)
-	start := jan1.AddDate(0, 0, -int(jan1.Weekday()))
-	cols := []rune(strings.Repeat(" ", gutter+len(data.Weeks)))
-	last := -1
-	for week := range data.Weeks {
-		// Label a week by the month of its last day, so partial weeks
-		// at a month boundary don't steal the label.
-		end := start.AddDate(0, 0, week*7+6)
-		if int(end.Month()) == last || end.Year() != data.Year {
+// months labels each week whose Sunday starts a new month, GitHub style.
+// A label too close to the next one is dropped, so a partial first month
+// gives way to the full month after it.
+func (d snapshot) months() string {
+	var starts []int
+	for week := range d.Weeks {
+		sunday := d.start.AddDate(0, 0, week*7)
+		if week == 0 || sunday.AddDate(0, 0, -7).Month() != sunday.Month() {
+			starts = append(starts, week)
+		}
+	}
+	cols := []rune(strings.Repeat(" ", gutter+len(d.Weeks)))
+	for i, week := range starts {
+		if i+1 < len(starts) && starts[i+1]-week < 4 {
 			continue
 		}
-		last = int(end.Month())
-		label := []rune(end.Month().String()[:3])
-		at := gutter + week
-		if at+len(label) > len(cols) {
-			break
+		label := []rune(d.start.AddDate(0, 0, week*7).Month().String()[:3])
+		if at := gutter + week; at+len(label) <= len(cols) {
+			copy(cols[at:], label)
 		}
-		copy(cols[at:], label)
 	}
 	return string(cols)
+}
+
+func thousands(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 func width(s string) int {

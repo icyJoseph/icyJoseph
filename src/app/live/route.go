@@ -2,8 +2,6 @@ package route
 
 import (
 	"context"
-	_ "embed"
-	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
@@ -26,34 +24,6 @@ var card = []string{
 	"icyjoseph.dev",
 }
 
-// Sample values for now. A build step would snapshot real data here.
-//
-//go:embed contributions.json
-var raw []byte
-
-type snapshot struct {
-	Year   int      `json:"year"`
-	Sample bool     `json:"sample"`
-	Weeks  [][7]int `json:"weeks"`
-}
-
-var data = func() snapshot {
-	var d snapshot
-	if err := json.Unmarshal(raw, &d); err != nil {
-		panic(err)
-	}
-	if d.Year == 0 {
-		d.Year = 2026
-	}
-	return d
-}()
-
-// Laid out once per process, one per output format.
-var (
-	terminal = ansi{buildScreen(" ctrl-c to quit ")}
-	browser  = page{buildScreen("")}
-)
-
 // painter turns each step of the animation into bytes for one format.
 type painter interface {
 	contentType() string
@@ -64,7 +34,8 @@ type painter interface {
 }
 
 func GET(w http.ResponseWriter, r *http.Request) {
-	p := pick(r)
+	d := calendar(r)
+	p := pick(r, d)
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -96,9 +67,9 @@ func GET(w http.ResponseWriter, r *http.Request) {
 	defer fmt.Fprint(w, p.end())
 
 	active := 0
-	for week := range data.Weeks {
+	for week := range d.Weeks {
 		for day := 0; day < 7; day++ {
-			if level(week, day) > 0 {
+			if d.level(week, day) > 0 {
 				active++
 			}
 		}
@@ -122,17 +93,18 @@ func GET(w http.ResponseWriter, r *http.Request) {
 
 // pick chooses the format from the Accept header: browsers ask for HTML,
 // curl, Wget and HTTPie send */*. ?format=ansi or ?format=html overrides it.
-func pick(r *http.Request) painter {
+func pick(r *http.Request, d snapshot) painter {
+	html := strings.Contains(r.Header.Get("Accept"), "text/html")
 	switch r.URL.Query().Get("format") {
 	case "ansi":
-		return terminal
+		html = false
 	case "html":
-		return browser
+		html = true
 	}
-	if strings.Contains(r.Header.Get("Accept"), "text/html") {
-		return browser
+	if html {
+		return page{buildScreen(d, "")}
 	}
-	return terminal
+	return ansi{buildScreen(d, " ctrl-c to quit ")}
 }
 
 func pause(ctx context.Context, d time.Duration) bool {

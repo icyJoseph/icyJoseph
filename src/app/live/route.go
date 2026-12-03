@@ -105,34 +105,85 @@ func GET(w http.ResponseWriter, r *http.Request) {
 		return pause(ctx, d)
 	}
 
-	if !frame(hideCursor+clear, 0) {
+	// Draw the empty window once, then paint only what changes: one column
+	// of cells per week, the counter, and each typed character.
+	if !frame(hideCursor+clear+home+window(0, nil), 0) {
 		return
 	}
-	defer fmt.Fprint(w, reset+showCursor)
+	defer fmt.Fprint(w, reset+at(bottomRow+1, 1)+showCursor)
 
-	total := len(data.Weeks)
-	for n := 1; n <= total; n++ {
-		if !frame(home+window(n, nil), weekDelay) {
+	active := 0
+	for week := range data.Weeks {
+		var b strings.Builder
+		color := ""
+		for day := 0; day < 7; day++ {
+			lvl := level(week, day)
+			if lvl > 0 {
+				active++
+			}
+			if levels[lvl] != color {
+				color = levels[lvl]
+				b.WriteString(color)
+			}
+			b.WriteString(at(dayRow+day, 2+gutter+week) + cell(lvl))
+		}
+		counter := counterText(week+1, active)
+		b.WriteString(textColor + at(legendRow, 2+inner-width(counter)) + counter)
+		if !frame(b.String(), weekDelay) {
 			return
 		}
 	}
 
-	typed := make([]string, len(card))
 	for i, line := range card {
 		if !pause(ctx, lineDelay) {
 			return
 		}
+		if !frame(cardColor(i)+at(cardRow+i, 4), 0) {
+			return
+		}
 		for _, c := range line {
-			typed[i] += string(c)
-			if !frame(home+window(total, typed), charDelay) {
+			if !frame(string(c), charDelay) {
 				return
 			}
 		}
 	}
-	if !pause(ctx, holdDelay) {
-		return
+	pause(ctx, holdDelay)
+}
+
+// Screen rows (1-based) of the parts that change after the first draw.
+const (
+	dayRow    = 4
+	legendRow = dayRow + 8
+	cardRow   = legendRow + 2
+)
+
+var bottomRow = cardRow + len(card) + 1
+
+// at moves the cursor to a 1-based row and column.
+func at(row, col int) string {
+	return fmt.Sprintf("\x1b[%d;%dH", row, col)
+}
+
+func level(week, day int) int {
+	return min(max(data.Weeks[week][day], 0), len(levels)-1)
+}
+
+func cell(lvl int) string {
+	if lvl == 0 {
+		return "·"
 	}
-	frame(home+window(total, typed)+"\n", 0)
+	return "■"
+}
+
+func counterText(n, active int) string {
+	return fmt.Sprintf("week %2d/%d · %3d active days  ", n, len(data.Weeks), active)
+}
+
+func cardColor(i int) string {
+	if i == 0 {
+		return textColor
+	}
+	return dimColor
 }
 
 // window renders the whole frame: heatmap with the first n weeks drawn,
@@ -157,15 +208,11 @@ func window(n int, typed []string) string {
 				line.WriteString(" ")
 				continue
 			}
-			level := min(max(data.Weeks[week][day], 0), len(levels)-1)
-			if level > 0 {
+			lvl := level(week, day)
+			if lvl > 0 {
 				active++
 			}
-			cell := "■"
-			if level == 0 {
-				cell = "·"
-			}
-			line.WriteString(levels[level] + cell)
+			line.WriteString(levels[lvl] + cell(lvl))
 		}
 		row(&b, line.String(), gutter+len(data.Weeks))
 	}
@@ -174,14 +221,10 @@ func window(n int, typed []string) string {
 	var legend strings.Builder
 	legend.WriteString(dimColor + "  less ")
 	for i, c := range levels {
-		cell := "■"
-		if i == 0 {
-			cell = "·"
-		}
-		legend.WriteString(c + cell)
+		legend.WriteString(c + cell(i))
 	}
 	legend.WriteString(dimColor + " more")
-	counter := fmt.Sprintf("week %2d/%d · %3d active days  ", n, len(data.Weeks), active)
+	counter := counterText(n, active)
 	gap := inner - 17 - width(counter)
 	legend.WriteString(strings.Repeat(" ", gap) + textColor + counter)
 	row(&b, legend.String(), inner)
@@ -192,11 +235,7 @@ func window(n int, typed []string) string {
 		if i < len(typed) {
 			line = typed[i]
 		}
-		color := textColor
-		if i > 0 {
-			color = dimColor
-		}
-		row(&b, color+"  "+line, 2+width(line))
+		row(&b, cardColor(i)+"  "+line, 2+width(line))
 	}
 	row(&b, "", 0)
 

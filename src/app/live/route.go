@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// MaxDuration caps the request in seconds. The animation runs for about 3s.
+// MaxDuration caps the request in seconds. The animation runs for about 4s.
 const MaxDuration = 15
 
 const (
@@ -21,10 +21,10 @@ const (
 	showCursor = "\x1b[?25h"
 	reset      = "\x1b[0m"
 
-	weekDelay = 30 * time.Millisecond
-	charDelay = 12 * time.Millisecond
-	lineDelay = 120 * time.Millisecond
-	holdDelay = 400 * time.Millisecond
+	weekDelay = 35 * time.Millisecond
+	charDelay = 14 * time.Millisecond
+	lineDelay = 140 * time.Millisecond
+	holdDelay = 470 * time.Millisecond
 
 	// Inner width of the window, in terminal columns.
 	inner = 64

@@ -58,8 +58,12 @@ func GET(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
+	// no-transform stops the Next.js server from gzipping, which buffers the stream.
+	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("X-Accel-Buffering", "no")
+	if r.Method == http.MethodHead {
+		return
+	}
 
 	ctx := r.Context()
 	frame := func(s string, d time.Duration) bool {

@@ -78,7 +78,7 @@ var data = func() snapshot {
 func GET(w http.ResponseWriter, r *http.Request) {
 	if !isTerminal(r.UserAgent()) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprintln(w, "try: curl -N icyjoseph.dev/live")
+		fmt.Fprintln(w, "try: curl icyjoseph.dev/live")
 		return
 	}
 
@@ -97,8 +97,11 @@ func GET(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	// Every frame ends in a newline. Terminals line-buffer curl's output, so
+	// without it frames bunch up unless the client passes -N. Each frame
+	// positions the cursor itself, so the newline never shows.
 	frame := func(s string, d time.Duration) bool {
-		if _, err := fmt.Fprint(w, s); err != nil {
+		if _, err := fmt.Fprint(w, s+"\n"); err != nil {
 			return false
 		}
 		flusher.Flush()
@@ -138,13 +141,12 @@ func GET(w http.ResponseWriter, r *http.Request) {
 		if !pause(ctx, lineDelay) {
 			return
 		}
-		if !frame(cardColor(i)+at(cardRow+i, 4), 0) {
-			return
-		}
+		col := 4
 		for _, c := range line {
-			if !frame(string(c), charDelay) {
+			if !frame(cardColor(i)+at(cardRow+i, col)+string(c), charDelay) {
 				return
 			}
+			col++
 		}
 	}
 	pause(ctx, holdDelay)

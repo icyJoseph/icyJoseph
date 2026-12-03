@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 
 import { gitHubContributions } from "lib/github/fetcher";
+import { getProfileActivity } from "lib/github/profile-activity";
 import {
   getSideChannelCommitData,
   mergeSideChannelIntoYear,
@@ -20,6 +21,8 @@ export type YearContributionDetail = {
   publicTotal: number;
   privateTotal: number;
   total: number;
+  /** Profile calendar activity for the year, null if unavailable. */
+  activity: number | null;
   aggregated: AggregatedContributionData;
 };
 
@@ -51,9 +54,10 @@ export async function getContributionsForYear(
   if (year === calendarYear) cacheLife("days");
   else cacheLife("max");
 
-  const [yearData, side] = await Promise.all([
+  const [yearData, side, activity] = await Promise.all([
     gitHubContributions(year),
     getSideChannelCommitData(),
+    getProfileActivity(year, year === calendarYear),
   ]);
 
   const commitContributionsByRepository = (yearData.commitContributionsByRepository ??
@@ -78,6 +82,7 @@ export async function getContributionsForYear(
     publicTotal: merged.publicTotal,
     privateTotal,
     total: merged.publicTotal + privateTotal,
+    activity,
     aggregated: merged.aggregated,
   };
 }

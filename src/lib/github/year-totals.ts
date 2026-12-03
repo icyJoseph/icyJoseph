@@ -3,11 +3,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import { yearRange } from "helpers";
 import { ICY_JOSEPH } from "lib/github/constants";
 import { gitHubProfile, queryGitHub } from "lib/github/fetcher";
+import { getProfileActivity } from "lib/github/profile-activity";
 import { GET_YEAR_CONTRIBUTION_TOTALS } from "lib/github/queries";
 import {
   getSideChannelCommitData,
   sideChannelPublicDelta,
 } from "lib/github/side-channel-commits";
+import { getCurrentYear } from "lib/time/current-year";
 
 export type YearContributionTotal = {
   year: number;
@@ -15,6 +17,8 @@ export type YearContributionTotal = {
   total: number;
   public: number;
   private: number;
+  /** Profile calendar total: commits, PRs, reviews, issues, discussions. Null if unavailable. */
+  activity: number | null;
 };
 
 async function fetchYearTotal(year: number): Promise<{
@@ -46,14 +50,17 @@ async function fetchYearTotal(year: number): Promise<{
 export async function getContributionYearTotals(): Promise<{
   years: YearContributionTotal[];
   careerTotal: number;
+  /** Sum of profile activity, or null if any year is unavailable. */
+  careerActivity: number | null;
 }> {
   "use cache";
   cacheTag("github");
   cacheLife("days");
 
-  const [{ profile }, side] = await Promise.all([
+  const [{ profile }, side, currentYear] = await Promise.all([
     gitHubProfile(),
     getSideChannelCommitData(),
+    getCurrentYear(),
   ]);
 
   const contributionYears =
@@ -74,9 +81,12 @@ export async function getContributionYearTotals(): Promise<{
       if (index === 0) cacheLife("days");
       else cacheLife("max");
 
-      const graph = contributionYears.includes(year)
-        ? await fetchYearTotal(year)
-        : { year, public: 0, private: 0 };
+      const [graph, activity] = await Promise.all([
+        contributionYears.includes(year)
+          ? fetchYearTotal(year)
+          : { year, public: 0, private: 0 },
+        getProfileActivity(year, year === currentYear),
+      ]);
 
       const publicCount =
         graph.public +
@@ -87,6 +97,7 @@ export async function getContributionYearTotals(): Promise<{
         public: publicCount,
         private: graph.private,
         total: publicCount + graph.private,
+        activity,
       };
     }),
   );
@@ -95,5 +106,9 @@ export async function getContributionYearTotals(): Promise<{
   const years = withTotals.filter((entry) => entry.total > 0);
   const careerTotal = years.reduce((sum, entry) => sum + entry.total, 0);
 
-  return { years, careerTotal };
+  const careerActivity = years.every((entry) => entry.activity !== null)
+    ? years.reduce((sum, entry) => sum + (entry.activity ?? 0), 0)
+    : null;
+
+  return { years, careerTotal, careerActivity };
 }

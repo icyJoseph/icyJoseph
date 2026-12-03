@@ -32,7 +32,7 @@ export const generateMetadata = async (props: PageProps): Promise<Metadata> => {
 
   return {
     title: `icyJoseph | Contributions ${year}`,
-    description: `Public GitHub contributions for ${year}, with private totals from the API.`,
+    description: `GitHub activity and commits for ${year}, with the public repos behind them.`,
   };
 };
 
@@ -77,8 +77,8 @@ function YearNav({ years, year }: { years: number[]; year: number }) {
 function YearRubric() {
   return (
     <p className="contrib-year__rubric">
-      Public repos listed below. Private count comes from the GitHub API — some
-      org work never appears here, even as private, when the org hides it.
+      Activity counts commits, pull requests, reviews, issues and discussions,
+      including private work. Public repos are listed below.
     </p>
   );
 }
@@ -128,8 +128,16 @@ async function YearSignal({ year }: { year: number }) {
 
   return (
     <p className="contrib-year__signal contrib-year__signal--slot">
+      {detail.activity !== null ? (
+        <>
+          <span className="contrib-year__stat">
+            {formatCount(detail.activity)}
+          </span>{" "}
+          contributions ·{" "}
+        </>
+      ) : null}
       <span className="contrib-year__stat">{formatCount(detail.total)}</span>{" "}
-      contributions
+      commits
       {isCurrent ? (
         <span className="contrib-year__ytd"> year to date</span>
       ) : null}

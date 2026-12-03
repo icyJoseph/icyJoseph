@@ -69,6 +69,7 @@ export default async function Page(_props: PageProps<"/">) {
           stepsTrend={fitBit.stepsTrend}
           contributionYears={contributionTotals.years}
           careerTotal={contributionTotals.careerTotal}
+          careerActivity={contributionTotals.careerActivity}
           currentYear={currentYear}
         />
       </div>

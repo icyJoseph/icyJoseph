@@ -55,7 +55,6 @@ export async function getContributionYearTotals(): Promise<{
 }> {
   "use cache";
   cacheTag("github");
-  cacheLife("days");
 
   const [{ profile }, side, currentYear] = await Promise.all([
     gitHubProfile(),
@@ -106,6 +105,11 @@ export async function getContributionYearTotals(): Promise<{
   const careerActivity = years.every((entry) => entry.activity !== null)
     ? years.reduce((sum, entry) => sum + (entry.activity ?? 0), 0)
     : null;
+
+  // This explicit lifetime overrides the inner ones, so shorten it here too
+  // when a source failed, or the fallback numbers would stick for days.
+  if (side.complete && careerActivity !== null) cacheLife("days");
+  else cacheLife("minutes");
 
   return { years, careerTotal, careerActivity };
 }

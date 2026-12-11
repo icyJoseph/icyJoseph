@@ -24,11 +24,23 @@ const TOTAL = /([\d,]+)\s+contributions?\s+in the last year/;
 export async function getContributionCalendar(): Promise<ContributionCalendar | null> {
   "use cache";
   cacheTag("github");
-  cacheLife("hours");
 
-  const res = await fetch(`https://github.com/users/${ICY_JOSEPH}/contributions`);
-  if (!res.ok) return null;
-  const html = await res.text();
+  const calendar = await readCalendar();
+  // Cache a failure briefly, so /live/data recovers soon after.
+  if (calendar === null) cacheLife("minutes");
+  else cacheLife("hours");
+  return calendar;
+}
+
+async function readCalendar(): Promise<ContributionCalendar | null> {
+  let html: string;
+  try {
+    const res = await fetch(`https://github.com/users/${ICY_JOSEPH}/contributions`);
+    if (!res.ok) return null;
+    html = await res.text();
+  } catch {
+    return null;
+  }
 
   const weeks: number[][] = [];
   let start = "";

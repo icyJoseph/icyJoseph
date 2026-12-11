@@ -137,7 +137,7 @@ func buildScreen(d snapshot, footer string) screen {
 	bottom.add("╰─", "frame", "")
 	bottom.add(left, "dim", "")
 	if footer == "" {
-		bottom.add(strings.Repeat("─", inner-width(left))+"╯", "frame", "")
+		bottom.add(strings.Repeat("─", inner-1-width(left))+"╯", "frame", "")
 	} else {
 		bottom.add(strings.Repeat("─", inner-2-width(left)-width(footer)), "frame", "")
 		bottom.add(footer, "dim", "")

@@ -41,7 +41,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
         <Footer />
 
-        <DeferredAnalytics />
+        {/* Checked on the server: VERCEL isn't exposed to client bundles. */}
+        {process.env.VERCEL === "1" ? <DeferredAnalytics /> : null}
       </body>
     </html>
   );

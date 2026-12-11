@@ -2060,3 +2060,28 @@ html[data-design-mock] body {
     transform: scale(1.03) translate3d(-10px, 6px, 0);
   }
 }
+
+/* --- section labels read as code comments: // foundation --- */
+.home-vitals__label,
+.home-human__heading,
+.home-human__pins-label,
+.contrib-year__years-label,
+.blog-index__eyebrow,
+.blog-index__section-title,
+.contrib-explore__section-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: lowercase;
+  letter-spacing: 0;
+}
+
+.home-vitals__label::before,
+.home-human__heading::before,
+.home-human__pins-label::before,
+.contrib-year__years-label::before,
+.blog-index__eyebrow::before,
+.blog-index__section-title::before,
+.contrib-explore__section-label::before {
+  /* Decorative: the empty alt text keeps screen readers from reading it. */
+  content: "// " / "";
+  opacity: 0.6;
+}

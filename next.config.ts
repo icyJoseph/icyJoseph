@@ -25,6 +25,7 @@ const config: NextConfig = {
     remotePatterns,
   },
   cacheComponents: true,
+  experimental: { goRoutes: true },
   // Pair with cacheComponents; required once Partial Prefetching shipped.
   partialPrefetching: true,
   turbopack: {

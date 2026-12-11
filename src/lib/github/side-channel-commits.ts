@@ -89,10 +89,11 @@ export async function getSideChannelCommitData(): Promise<SideChannelData> {
     SIDE_CHANNEL_REPOS.map(async (config) => {
       const [byYear, meta] = await Promise.all([
         fetchAuthorCommitsByYear(config.owner, config.name),
+        // REST field names, not the GraphQL ones used elsewhere.
         githubRest<{
-          stargazerCount: number;
+          stargazers_count: number;
           description: string | null;
-          homepageUrl: string | null;
+          homepage: string | null;
         }>(`/repos/${config.owner}/${config.name}`),
       ]);
 
@@ -105,9 +106,9 @@ export async function getSideChannelCommitData(): Promise<SideChannelData> {
         byYear,
         career,
         meta: {
-          stargazerCount: meta?.stargazerCount ?? 0,
+          stargazerCount: meta?.stargazers_count ?? 0,
           description: meta?.description ?? config.description ?? null,
-          homepageUrl: meta?.homepageUrl ?? config.homepageUrl ?? null,
+          homepageUrl: meta?.homepage || config.homepageUrl || null,
         },
         config,
       } satisfies SideChannelRepoCounts;

@@ -83,11 +83,6 @@ export function flareSeedFrom(slug: string, title: string): FlareSeed {
   };
 }
 
-/** CSS object-position for card/entry crops — follow the seeded hot spot. */
-export function flareCropPosition(seed: FlareSeed): string {
-  const y = Math.max(8, Math.min(seed.beamY + 12, 48));
-  return `${seed.beamX.toFixed(1)}% ${y.toFixed(1)}%`;
-}
 
 /** Uniforms for room-beam.wgsl (poster space, y up). */
 export type BeamShaderParams = {

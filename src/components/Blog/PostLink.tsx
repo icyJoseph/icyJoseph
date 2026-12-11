@@ -13,7 +13,6 @@ const dateFmt = new Intl.DateTimeFormat("en-SE", {
 
 export const PostLink = ({ post }: { post: PostPreview }) => {
   const href = `/blog/${post.slug}`;
-  const imageSrc = `/og-image/${post.slug}`;
   const when = dateFmt.format(new Date(post.publish_date * 1000));
   const tags = post.tags.slice(0, 3);
   const seed = flareSeedFrom(post.slug, post.title);
@@ -21,7 +20,7 @@ export const PostLink = ({ post }: { post: PostPreview }) => {
   return (
     <article className="blog-card">
       <Link href={href} prefetch className="blog-card__hit">
-        <FlarePlate seed={seed} fallbackSrc={imageSrc} />
+        <FlarePlate seed={seed} />
         <div className="blog-card__body">
           <p className="blog-card__meta">
             <time dateTime={new Date(post.publish_date * 1000).toISOString()}>

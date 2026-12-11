@@ -4,49 +4,45 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import Image from "next/image";
-
+import { paintRoomBeamStill } from "lib/gpu/room-beam-still";
 import {
   hasWebGpu,
   prefersReducedMotion,
   roomBeamColors,
 } from "lib/gpu/room-colors";
-import {
-  beamParamsFromSeed,
-  flareCropPosition,
-  type FlareSeed,
-} from "lib/og/seed";
+import { beamParamsFromSeed, type FlareSeed } from "lib/og/seed";
 import roomBeamSource from "shaders/room-beam.wgsl";
 
 type FlarePlateProps = {
   seed: FlareSeed;
-  /** Static OG fallback (and reduced-motion / no-GPU). */
-  fallbackSrc: string;
   className?: string;
-  imageClassName?: string;
+  stillClassName?: string;
   canvasClassName?: string;
-  sizes?: string;
-  priority?: boolean;
 };
 
 /**
- * Seeded room beam on a canvas when WebGPU is available; OG still otherwise.
- * Animation only while the plate is on screen.
+ * Seeded room beam. A CPU-painted still is always underneath, so browsers
+ * without WebGPU (or with reduced motion) see the same composition. With
+ * WebGPU, the live shader fades in over it while the plate is on screen.
  */
 export function FlarePlate({
   seed,
-  fallbackSrc,
   className = "blog-card__plate",
-  imageClassName = "blog-card__image",
+  stillClassName = "blog-card__still",
   canvasClassName = "blog-card__canvas",
-  sizes = "(max-width: 672px) 100vw, 640px",
-  priority = false,
 }: FlarePlateProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const stillRef = useRef<HTMLCanvasElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
-  const crop = flareCropPosition(seed);
   const seedKey = `${seed.side}-${seed.mode}-${seed.beamX.toFixed(2)}-${seed.beamY.toFixed(2)}-${seed.wash.toFixed(3)}`;
+
+  useEffect(() => {
+    if (stillRef.current) {
+      paintRoomBeamStill(stillRef.current, beamParamsFromSeed(seed), 200);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seedKey
+  }, [seedKey]);
 
   useEffect(() => {
     if (prefersReducedMotion() || !hasWebGpu()) return;
@@ -179,19 +175,7 @@ export function FlarePlate({
 
   return (
     <div ref={rootRef} className={className} aria-hidden>
-      <Image
-        src={fallbackSrc}
-        alt=""
-        width={960}
-        height={540}
-        className={
-          live ? `${imageClassName} ${imageClassName}--under` : imageClassName
-        }
-        style={{ objectPosition: crop, transformOrigin: crop }}
-        sizes={sizes}
-        unoptimized
-        priority={priority}
-      />
+      <canvas ref={stillRef} className={stillClassName} />
       <canvas
         ref={canvasRef}
         className={

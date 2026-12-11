@@ -996,26 +996,19 @@ html[data-blog] body > div.py-12 {
 }
 
 .blog-card__plate {
-  /* Atmosphere strip — crop away OG title so the card h2 is the only title. */
+  /* Atmosphere strip: the seeded beam, live or as a still. */
   position: relative;
   aspect-ratio: 2.4 / 1;
   background: var(--shade);
   overflow: hidden;
 }
 
-.blog-card__image {
+.blog-card__still {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  /* object-position / transform-origin set per post from flare seed */
-  transform: scale(1.4);
-}
-
-.blog-card__image--under {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -1136,18 +1129,12 @@ html[data-blog] body > div.py-12 {
   aspect-ratio: 2.4 / 1;
 }
 
-.blog-entry__plate-image {
+.blog-entry__plate-still {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transform: scale(1.4);
-}
-
-.blog-entry__plate-image--under {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
   pointer-events: none;
 }
 

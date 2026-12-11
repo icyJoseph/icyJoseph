@@ -2071,6 +2071,7 @@ html[data-design-mock] body {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   text-transform: lowercase;
   letter-spacing: 0;
+  color: var(--flare-wet);
 }
 
 .home-vitals__label::before,
@@ -2082,5 +2083,5 @@ html[data-design-mock] body {
 .contrib-explore__section-label::before {
   /* Decorative: the empty alt text keeps screen readers from reading it. */
   content: "// " / "";
-  opacity: 0.6;
+  color: var(--leaf);
 }

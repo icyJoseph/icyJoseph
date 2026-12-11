@@ -77,10 +77,7 @@ export async function getContributionYearTotals(): Promise<{
   const emptyGraphRepos = new Map<string, number>();
 
   const withTotals = await Promise.all(
-    allYears.map(async (year, index) => {
-      if (index === 0) cacheLife("days");
-      else cacheLife("max");
-
+    allYears.map(async (year) => {
       const [graph, activity] = await Promise.all([
         contributionYears.includes(year)
           ? fetchYearTotal(year)

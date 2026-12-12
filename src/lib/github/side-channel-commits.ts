@@ -27,10 +27,14 @@ export type SideChannelRepoCounts = {
   career: number;
   meta: RepoMeta;
   config: SideChannelRepo;
+  /** False if a request failed, so counts may be short. */
+  complete: boolean;
 };
 
 export type SideChannelData = {
   repos: SideChannelRepoCounts[];
+  /** False if any repo's requests failed. */
+  complete: boolean;
   /** Total author commits across all side-channel repos, by year. */
   byYear: Record<number, number>;
   career: number;
@@ -55,7 +59,7 @@ async function githubRest<T>(path: string): Promise<T | null> {
 async function fetchAuthorCommitsByYear(
   owner: string,
   name: string,
-): Promise<Record<number, number>> {
+): Promise<{ byYear: Record<number, number>; complete: boolean }> {
   const byYear: Record<number, number> = {};
 
   for (let page = 1; page <= 50; page += 1) {
@@ -63,7 +67,9 @@ async function fetchAuthorCommitsByYear(
       `/repos/${owner}/${name}/commits?author=${ICY_JOSEPH}&since=${SINCE}&per_page=100&page=${page}`,
     );
 
-    if (!batch || batch.length === 0) break;
+    // A failed page (rate limit, 5xx, no token) leaves the count short.
+    if (!batch) return { byYear, complete: false };
+    if (batch.length === 0) break;
 
     for (const item of batch) {
       const date = item.commit.author?.date;
@@ -76,23 +82,23 @@ async function fetchAuthorCommitsByYear(
     if (batch.length < 100) break;
   }
 
-  return byYear;
+  return { byYear, complete: true };
 }
 
 /** Author commits on configured public repos, bucketed by year. */
 export async function getSideChannelCommitData(): Promise<SideChannelData> {
   "use cache";
   cacheTag("github");
-  cacheLife("days");
 
   const repos = await Promise.all(
     SIDE_CHANNEL_REPOS.map(async (config) => {
-      const [byYear, meta] = await Promise.all([
+      const [{ byYear, complete }, meta] = await Promise.all([
         fetchAuthorCommitsByYear(config.owner, config.name),
+        // REST field names, not the GraphQL ones used elsewhere.
         githubRest<{
-          stargazerCount: number;
+          stargazers_count: number;
           description: string | null;
-          homepageUrl: string | null;
+          homepage: string | null;
         }>(`/repos/${config.owner}/${config.name}`),
       ]);
 
@@ -105,11 +111,12 @@ export async function getSideChannelCommitData(): Promise<SideChannelData> {
         byYear,
         career,
         meta: {
-          stargazerCount: meta?.stargazerCount ?? 0,
+          stargazerCount: meta?.stargazers_count ?? 0,
           description: meta?.description ?? config.description ?? null,
-          homepageUrl: meta?.homepageUrl ?? config.homepageUrl ?? null,
+          homepageUrl: meta?.homepage || config.homepageUrl || null,
         },
         config,
+        complete: complete && meta !== null,
       } satisfies SideChannelRepoCounts;
     }),
   );
@@ -123,8 +130,13 @@ export async function getSideChannelCommitData(): Promise<SideChannelData> {
   }
 
   const career = Object.values(byYear).reduce((sum, n) => sum + n, 0);
+  const complete = repos.every((repo) => repo.complete);
 
-  return { repos, byYear, career };
+  // Retry soon after a failure instead of serving short counts for days.
+  if (complete) cacheLife("days");
+  else cacheLife("minutes");
+
+  return { repos, complete, byYear, career };
 }
 
 /**

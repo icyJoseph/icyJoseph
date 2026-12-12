@@ -34,8 +34,7 @@ type painter interface {
 }
 
 func GET(w http.ResponseWriter, r *http.Request) {
-	d := calendar(r)
-	p := pick(r, d)
+	html := wantsHTML(r)
 
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -43,13 +42,24 @@ func GET(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", p.contentType())
+	contentType := ansi{}.contentType()
+	if html {
+		contentType = page{}.contentType()
+	}
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Vary", "Accept")
 	// no-transform stops the Next.js server from gzipping, which buffers the stream.
 	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("X-Accel-Buffering", "no")
 	if r.Method == http.MethodHead {
 		return
+	}
+
+	// Load data only for requests that play, so HEAD never waits on a fetch.
+	d := calendar(r)
+	var p painter = ansi{buildScreen(d, " ctrl-c to quit ")}
+	if html {
+		p = page{buildScreen(d, "")}
 	}
 
 	ctx := r.Context()
@@ -91,20 +101,16 @@ func GET(w http.ResponseWriter, r *http.Request) {
 	pause(ctx, holdDelay)
 }
 
-// pick chooses the format from the Accept header: browsers ask for HTML,
+// wantsHTML chooses the format from the Accept header: browsers ask for HTML,
 // curl, Wget and HTTPie send */*. ?format=ansi or ?format=html overrides it.
-func pick(r *http.Request, d snapshot) painter {
-	html := strings.Contains(r.Header.Get("Accept"), "text/html")
+func wantsHTML(r *http.Request) bool {
 	switch r.URL.Query().Get("format") {
 	case "ansi":
-		html = false
+		return false
 	case "html":
-		html = true
+		return true
 	}
-	if html {
-		return page{buildScreen(d, "")}
-	}
-	return ansi{buildScreen(d, " ctrl-c to quit ")}
+	return strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
 func pause(ctx context.Context, d time.Duration) bool {

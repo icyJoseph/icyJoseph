@@ -16,9 +16,16 @@ export async function getProfileActivity(
 ): Promise<number | null> {
   "use cache";
   cacheTag("github");
-  if (isCurrentYear) cacheLife("days");
-  else cacheLife("max");
 
+  const total = await readProfileActivity(year);
+  // Cache a failure briefly, so one bad request at build time doesn't stick.
+  if (total === null) cacheLife("minutes");
+  else if (isCurrentYear) cacheLife("days");
+  else cacheLife("max");
+  return total;
+}
+
+async function readProfileActivity(year: number): Promise<number | null> {
   try {
     const res = await fetch(
       `https://github.com/users/${ICY_JOSEPH}/contributions?from=${year}-01-01&to=${year}-12-31`,

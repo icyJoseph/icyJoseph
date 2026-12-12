@@ -25,10 +25,8 @@ const SpeedInsights = dynamic(
   { ssr: false }
 );
 
+/** Render only on Vercel. The layout checks `VERCEL` on the server. */
 export function DeferredAnalytics() {
-  // Outside the intended deploy environment this should not execute.
-  if (process.env.VERCEL !== "1") return null;
-
   return (
     <Suspense fallback={null}>
       <Analytics />

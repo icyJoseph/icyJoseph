@@ -51,14 +51,16 @@ export async function getContributionsForYear(
   // Allow the calendar year even with zero activity (index redirects here).
   if (!years.includes(year) && year !== calendarYear) return null;
 
-  if (year === calendarYear) cacheLife("days");
-  else cacheLife("max");
-
   const [yearData, side, activity] = await Promise.all([
     gitHubContributions(year),
     getSideChannelCommitData(),
     getProfileActivity(year, year === calendarYear),
   ]);
+
+  // Shorten the lifetime when a source failed, so fallbacks don't stick.
+  if (!side.complete || activity === null) cacheLife("minutes");
+  else if (year === calendarYear) cacheLife("days");
+  else cacheLife("max");
 
   const commitContributionsByRepository = (yearData.commitContributionsByRepository ??
     []) as Contribution[];

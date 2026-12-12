@@ -59,6 +59,8 @@ const (
 	freshFor = 10 * time.Minute
 	// How long a play waits for /live/data before using the last copy.
 	fetchTimeout = 800 * time.Millisecond
+	// How long to wait before fetching again after a failed fetch.
+	retryAfter = time.Minute
 )
 
 type cached struct {
@@ -81,10 +83,14 @@ func calendar(r *http.Request) snapshot {
 		last.Store(&cached{d, time.Now()})
 		return d
 	}
+	fallback := embedded
 	if c != nil {
-		return c.d
+		fallback = c.d
 	}
-	return embedded
+	// Back off after a failure: keep the fallback as if it were fresh for
+	// retryAfter, so plays don't each wait on a fetch that keeps failing.
+	last.Store(&cached{fallback, time.Now().Add(retryAfter - freshFor)})
+	return fallback
 }
 
 func fetchCalendar(r *http.Request) (snapshot, error) {

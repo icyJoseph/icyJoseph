@@ -239,6 +239,20 @@
   opacity: 1;
 }
 
+/* One CPU-painted frame of the beam, for browsers without WebGPU. */
+.home-room__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-room__still--on {
+  opacity: 1;
+}
+
 .home-room--fallback {
   background:
     radial-gradient(
@@ -982,26 +996,19 @@ html[data-blog] body > div.py-12 {
 }
 
 .blog-card__plate {
-  /* Atmosphere strip — crop away OG title so the card h2 is the only title. */
+  /* Atmosphere strip: the seeded beam, live or as a still. */
   position: relative;
   aspect-ratio: 2.4 / 1;
   background: var(--shade);
   overflow: hidden;
 }
 
-.blog-card__image {
+.blog-card__still {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  /* object-position / transform-origin set per post from flare seed */
-  transform: scale(1.4);
-}
-
-.blog-card__image--under {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -1122,18 +1129,12 @@ html[data-blog] body > div.py-12 {
   aspect-ratio: 2.4 / 1;
 }
 
-.blog-entry__plate-image {
+.blog-entry__plate-still {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transform: scale(1.4);
-}
-
-.blog-entry__plate-image--under {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -1229,11 +1230,10 @@ html[data-blog] body > div.py-12 {
 
 .blog-entry__prose p code,
 .blog-entry__prose li code {
+  /* Quiet inline code: monospace and colour, no pill. */
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
   color: var(--flare-glow);
-  font-size: 0.92em;
-  padding: 0.1em 0.35em;
-  background: rgb(10 22 18 / 0.65);
-  border: 1px solid rgb(20 53 44 / 0.85);
 }
 
 .blog-entry__prose blockquote {
@@ -2058,4 +2058,30 @@ html[data-design-mock] body {
     opacity: 0.95;
     transform: scale(1.03) translate3d(-10px, 6px, 0);
   }
+}
+
+/* --- section labels read as code comments: // foundation --- */
+.home-vitals__label,
+.home-human__heading,
+.home-human__pins-label,
+.contrib-year__years-label,
+.blog-index__eyebrow,
+.blog-index__section-title,
+.contrib-explore__section-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: lowercase;
+  letter-spacing: 0;
+  color: var(--flare-wet);
+}
+
+.home-vitals__label::before,
+.home-human__heading::before,
+.home-human__pins-label::before,
+.contrib-year__years-label::before,
+.blog-index__eyebrow::before,
+.blog-index__section-title::before,
+.contrib-explore__section-label::before {
+  /* Decorative: the empty alt text keeps screen readers from reading it. */
+  content: "// " / "";
+  color: var(--leaf);
 }

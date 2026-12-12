@@ -133,11 +133,9 @@ const BlogEntry = async (props: PageProps<"/blog/[slug]">) => {
         </p>
         <FlarePlate
           seed={seed}
-          fallbackSrc={`/og-image/${slug}`}
           className="blog-entry__plate"
-          imageClassName="blog-entry__plate-image"
+          stillClassName="blog-entry__plate-still"
           canvasClassName="blog-entry__plate-canvas"
-          sizes="(max-width: 672px) 100vw, 672px"
         />
       </header>
 

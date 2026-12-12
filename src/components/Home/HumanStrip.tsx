@@ -100,7 +100,7 @@ export function HumanStrip({
       </div>
 
       <div className="home-human__block">
-        <h3 className="home-human__heading">Work signal</h3>
+        <h3 className="home-human__heading">Activity</h3>
         <p className="home-human__signal">
           <span className="home-human__stat">{yearsOnGitHub}</span> years on
           GitHub

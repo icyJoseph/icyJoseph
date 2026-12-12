@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { paintRoomBeamStill } from "lib/gpu/room-beam-still";
 import {
   hasWebGpu,
   prefersReducedMotion,
@@ -11,13 +12,47 @@ import {
 } from "lib/gpu/room-colors";
 import roomBeamSource from "shaders/room-beam.wgsl";
 
+/** The home beam, shared by the live shader and the still fallback. */
+const HOME_BEAM = { origin: [1.02, 1.05], ang0: 0.75, intensity: 1, mode: 0 } as const;
+
 export function RoomShader() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stillRef = useRef<HTMLCanvasElement>(null);
   const [live, setLive] = useState(false);
   const [on, setOn] = useState(false);
+  const [still, setStill] = useState(false);
 
   useEffect(() => {
-    if (prefersReducedMotion() || !hasWebGpu()) return;
+    // No WebGPU, or no motion wanted: paint one frame of the beam on the CPU,
+    // and again when the viewport's shape changes.
+    let resizeFrame = 0;
+    let onResize: (() => void) | undefined;
+    const repaint = () => {
+      if (!stillRef.current) return;
+      paintRoomBeamStill(stillRef.current, {
+        ...HOME_BEAM,
+        origin: [...HOME_BEAM.origin],
+      });
+    };
+    const paintStill = () => {
+      if (onResize) return;
+      repaint();
+      setStill(true);
+      onResize = () => {
+        cancelAnimationFrame(resizeFrame);
+        resizeFrame = requestAnimationFrame(repaint);
+      };
+      window.addEventListener("resize", onResize);
+    };
+    const removeStill = () => {
+      cancelAnimationFrame(resizeFrame);
+      if (onResize) window.removeEventListener("resize", onResize);
+    };
+
+    if (prefersReducedMotion() || !hasWebGpu()) {
+      paintStill();
+      return removeStill;
+    }
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -33,7 +68,11 @@ export function RoomShader() {
         // Probe adapter *before* downloading vgpu — LH/headless often has
         // `navigator.gpu` but no adapter; importing anyway wastes ~50kb.
         const adapter = await navigator.gpu?.requestAdapter();
-        if (!adapter || disposed) return;
+        if (disposed) return;
+        if (!adapter) {
+          paintStill();
+          return;
+        }
 
         const { init, effect, surface, clock, frameLoop } = await import("vgpu");
         type Frame = Parameters<Parameters<typeof frameLoop>[1]>[0];
@@ -54,8 +93,8 @@ export function RoomShader() {
           set: {
             params: {
               time: 0,
-              origin: [1.02, 1.05],
-              ang0: 0.75,
+              origin: [...HOME_BEAM.origin],
+              ang0: HOME_BEAM.ang0,
               intensity: 0,
               mode: 0,
               ...roomBeamColors,
@@ -107,12 +146,13 @@ export function RoomShader() {
           });
         }
       } catch {
-        // Stay on CSS fallback.
+        if (!disposed) paintStill();
       }
     })();
 
     return () => {
       disposed = true;
+      removeStill();
       cancelAnimationFrame(revealFrame);
       stopLoop?.();
       if (onVisibility) {
@@ -124,6 +164,12 @@ export function RoomShader() {
 
   return (
     <div className="home-room home-room--fallback" aria-hidden>
+      <canvas
+        ref={stillRef}
+        className={
+          still ? "home-room__still home-room__still--on" : "home-room__still"
+        }
+      />
       <canvas
         ref={canvasRef}
         className={

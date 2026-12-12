@@ -2069,6 +2069,7 @@ html[data-design-mock] body {
 .blog-index__section-title,
 .contrib-explore__section-label {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1rem;
   text-transform: lowercase;
   letter-spacing: 0;
   color: var(--flare-wet);
